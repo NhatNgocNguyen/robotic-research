@@ -3,7 +3,7 @@
 <package format="3">
   <name>ugv_description</name>
   <version>0.1.0</version>
-  <description>UGV robot description for formation control experiments</description>
+  <description>UGV robot model with lidar for behavior-based navigation</description>
   <maintainer email="user@example.com">User</maintainer>
   <license>MIT</license>
 

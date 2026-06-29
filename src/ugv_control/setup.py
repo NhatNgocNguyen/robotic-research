@@ -15,14 +15,13 @@ setup(
     zip_safe=True,
     maintainer='User',
     maintainer_email='user@example.com',
-    description='MADDPG+RBF and PD controllers for UGV formation control',
+    description='SAC+ATT behavior-based cooperative navigation for UGVs',
     license='MIT',
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'pd_controller = ugv_control.pd_controller:main',
-            'formation_controller = ugv_control.formation_controller:main',
-            'training_node = ugv_control.training_node:main',
+            'behavior_train_node = ugv_control.behavior_train_node:main',
+            'behavior_controller = ugv_control.behavior_controller:main',
         ],
     },
 )

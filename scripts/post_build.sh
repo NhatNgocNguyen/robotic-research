@@ -2,18 +2,37 @@
 # Post-build script to create symlinks for ROS2 Python packages
 # Run this after: colcon build --symlink-install
 
-INSTALL_DIR="/home/home/prj/ugv_formation/install"
+INSTALL_DIR="$(pwd)/install"
 
-# ugv_control package
 mkdir -p "$INSTALL_DIR/ugv_control/lib/ugv_control"
-ln -sf "$INSTALL_DIR/ugv_control/bin/formation_controller" "$INSTALL_DIR/ugv_control/lib/ugv_control/formation_controller"
-ln -sf "$INSTALL_DIR/ugv_control/bin/pd_controller" "$INSTALL_DIR/ugv_control/lib/ugv_control/pd_controller"
-ln -sf "$INSTALL_DIR/ugv_control/bin/training_node" "$INSTALL_DIR/ugv_control/lib/ugv_control/training_node"
+ln -sf "$INSTALL_DIR/ugv_control/bin/behavior_train_node" "$INSTALL_DIR/ugv_control/lib/ugv_control/behavior_train_node"
+ln -sf "$INSTALL_DIR/ugv_control/bin/behavior_controller" "$INSTALL_DIR/ugv_control/lib/ugv_control/behavior_controller"
 
-# ugv_formation package
 mkdir -p "$INSTALL_DIR/ugv_formation/lib/ugv_formation"
-ln -sf "$INSTALL_DIR/ugv_formation/bin/leader_sine" "$INSTALL_DIR/ugv_formation/lib/ugv_formation/leader_sine"
-ln -sf "$INSTALL_DIR/ugv_formation/bin/leader_waypoint" "$INSTALL_DIR/ugv_formation/lib/ugv_formation/leader_waypoint"
-ln -sf "$INSTALL_DIR/ugv_formation/bin/leader_mow" "$INSTALL_DIR/ugv_formation/lib/ugv_formation/leader_mow"
+ln -sf "$INSTALL_DIR/ugv_formation/bin/world_pose_relay" "$INSTALL_DIR/ugv_formation/lib/ugv_formation/world_pose_relay"
+
+# Use the active venv Python when CasADi/Acados are installed there (not system /usr/bin/python3).
+if [ -n "$VIRTUAL_ENV" ] && [ -x "$VIRTUAL_ENV/bin/python3" ]; then
+    PYTHON="$VIRTUAL_ENV/bin/python3"
+elif [ -x "$HOME/myenv/bin/python3" ]; then
+    PYTHON="$HOME/myenv/bin/python3"
+else
+    PYTHON=""
+fi
+
+if [ -n "$PYTHON" ]; then
+    for exe in behavior_train_node behavior_controller; do
+        target="$INSTALL_DIR/ugv_control/bin/$exe"
+        if [ -f "$target" ]; then
+            sed -i "1s|^#!/usr/bin/python3|#!$PYTHON|" "$target"
+            echo "Patched $exe shebang -> $PYTHON"
+        fi
+    done
+    relay="$INSTALL_DIR/ugv_formation/bin/world_pose_relay"
+    if [ -f "$relay" ]; then
+        sed -i "1s|^#!/usr/bin/python3|#!$PYTHON|" "$relay"
+        echo "Patched world_pose_relay shebang -> $PYTHON"
+    fi
+fi
 
 echo "Symlinks created for ROS2 Python package executables"

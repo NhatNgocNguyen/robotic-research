@@ -1,92 +1,169 @@
-# UGV Formation Control - MADDPG+RBF
+# hawkbot-sim
 
-Implementation of MADDPG+RBF formation control algorithm for UGV (Unmanned Ground Vehicle) with differential drive, based on research paper approach.
+ROS 2 + Gazebo Harmonic simulation for **SAC+ATT** behavior-based cooperative navigation with 3 differential-drive UGVs.
 
-## Features
+Implementation of the approach from [*Safe Multi-Agent Reinforcement Learning for Behavior-Based Cooperative Navigation*](https://ieeexplore.ieee.org/abstract/document/10964685) (RA-L 2025).
 
-- **3 UGVs** in V-formation (1 leader + 2 followers)
-- **Hybrid control**: PD base controller + MADDPG+RBF residual policy
-- **3 Mission scenarios**: Sine trajectory, Waypoint loop, Mow-the-lawn survey
-- **Training pipeline** with proper episode reset
+## Overview
+
+| Component | Description |
+|-----------|-------------|
+| Robots | 3 UGVs (`ugv1`, `ugv2`, `ugv3`) with diff-drive + 2D lidar (40 rays) |
+| Algorithm | SAC actor + centralized attention critic + optional MPC safety filter |
+| Task | Cooperative navigation to a shared goal while maintaining inter-robot distance |
+| Simulator | Gazebo Harmonic (`gz sim`) with GUI |
 
 ## Requirements
 
 - Ubuntu 24.04
-- ROS2 Jazzy
-- Gazebo Harmonic (gz sim)
-- Python 3.12, PyTorch, NumPy
+- [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/)
+- Gazebo Harmonic (`gz sim`, via `ros-jazzy-ros-gz`)
+- Python 3.12
+- PyTorch, NumPy
+- **Required:** [Acados](https://github.com/acados/acados) + CasADi (same as the paper repo — RL actions are filtered through MPC before reaching the robot)
+
+Install ROS/Gazebo dependencies:
+
+```bash
+sudo apt install ros-jazzy-ros-gz ros-jazzy-ros-gz-bridge
+```
+
+Install MPC dependencies (match `Behavior-based_Navigation`):
+
+```bash
+pip install casadi numpy scipy
+# Build acados from source and install acados_template — see Behavior-based_Navigation/README.md
+export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/path/to/acados/lib
+export ACADOS_SOURCE_DIR=/path/to/acados
+```
 
 ## Build
 
 ```bash
-cd ~/prj/ugv_formation
+cd ~/Research/Robotic/hawkbot-sim   # or your clone path
 source /opt/ros/jazzy/setup.bash
 colcon build --symlink-install
-./scripts/post_build.sh
+./scripts/post_build.sh              # required for Python executables
 source install/setup.bash
 ```
 
-## Usage
+Re-run `colcon build` and `./scripts/post_build.sh` after changing Python code.
 
-### Run Missions (PD-only)
+## Run
 
-```bash
-# Mission 1: Sine trajectory
-ros2 launch ugv_formation mission_sine.launch.py
-
-# Mission 2: Waypoint loop
-ros2 launch ugv_formation mission_waypoint.launch.py
-
-# Mission 3: Mow-the-lawn
-ros2 launch ugv_formation mission_mow.launch.py
-```
-
-### Training MADDPG+RBF
+### Train
 
 ```bash
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+
 ros2 launch ugv_formation train.launch.py
 ```
 
-Models saved to `./checkpoints/`
+This starts Gazebo, spawns 3 UGVs, and runs the SAC+ATT training loop at 20 Hz.
 
-### Test with Trained Model
+Checkpoints are saved to `./checkpoints/` (every 100 episodes by default).
 
-```bash
-ros2 launch ugv_formation test_maddpg.launch.py model_path:=./checkpoints/best_model.pt
-```
-
-### Compare PD vs MADDPG+RBF
+**Launch parameters** (optional):
 
 ```bash
-# PD-only baseline
-ros2 launch ugv_formation test_pd_only.launch.py
-
-# MADDPG+RBF (requires trained model)
-ros2 launch ugv_formation test_maddpg.launch.py
+ros2 launch ugv_formation train.launch.py \
+  num_episodes:=1000 \
+  checkpoint_interval:=50 \
+  output_dir:=./checkpoints
 ```
 
-## Project Structure
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `control_rate` | `20.0` | Control / training step rate (Hz) |
+| `max_steps` | `1500` | Steps per episode |
+| `num_episodes` | `4000` | Total training episodes |
+| `checkpoint_interval` | `100` | Save model every N episodes |
+| `output_dir` | `./checkpoints` | Checkpoint directory |
+
+### Test a trained policy
+
+```bash
+ros2 launch ugv_formation test.launch.py \
+  model_path:=./checkpoints/episode_100
+```
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `model_path` | `./checkpoints/episode_100` | Checkpoint prefix (no file extension) |
+| `dist_robots` | `1.5` | Desired inter-robot distance (m) |
+| `control_rate` | `20.0` | Control rate (Hz) |
+
+A checkpoint prefix `episode_100` loads these files:
+
+- `episode_100_actor`
+- `episode_100_central_attention`
+- (+ optimizer state files)
+
+## Verify simulation
+
+In a second terminal (while training or testing is running):
+
+```bash
+source install/setup.bash
+ros2 topic list | grep -E "ugv|scan"
+ros2 topic hz /ugv1/scan
+```
+
+You should see `/ugv1/odom`, `/ugv1/scan`, etc.
+
+## Project structure
 
 ```
-ugv_formation/
+hawkbot-sim/
 ├── src/
-│   ├── ugv_description/     # Robot model (SDF)
-│   ├── ugv_gazebo/          # Gazebo world & launch
-│   ├── ugv_control/         # Controllers (PD, MADDPG)
-│   └── ugv_formation/       # Missions & launch files
-├── scripts/
-│   ├── post_build.sh        # Build helper
-│   └── train.py             # Standalone training
-└── checkpoints/             # Saved models
+│   ├── ugv_description/
+│   │   └── models/ugv_behavior/       # UGV SDF + gpu_lidar
+│   ├── ugv_gazebo/
+│   │   └── worlds/
+│   │       └── formation_behavior_world.sdf
+│   ├── ugv_control/
+│   │   └── ugv_control/
+│   │       ├── behavior/              # SAC+ATT, replay buffer, MPC, env logic
+│   │       ├── behavior_train_node.py
+│   │       └── behavior_controller.py
+│   └── ugv_formation/
+│       ├── launch/
+│       │   ├── train.launch.py
+│       │   └── test.launch.py
+│       └── ugv_formation/sim_launch.py
+├── scripts/post_build.sh
+└── checkpoints/                       # created during training (gitignored)
 ```
 
 ## Algorithm
 
-Based on paper: Hybrid MADDPG+RBF approach
-- **Actor**: RBF network with 15 Gaussian centers
-- **Critic**: Centralized MLP (64-64-1)
-- **Control**: u = u_PD + a_RL (hybrid)
-- **Reward**: Multi-objective (formation error, collision, energy)
+- **Actor (per agent)**: CNN over 40-ray lidar + MLP over 12D state → linear/angular velocity
+- **Critic**: Centralized attention over all 3 agents (dual Q-networks)
+- **Safety**: MPC filter clamps RL actions (Acados); passthrough if Acados is not installed
+- **Reward**: Inter-robot distance, goal distance, MPC tracking error, collision penalty
+
+## Troubleshooting
+
+**`package 'ugv_formation' not found`** — source the workspace:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+```
+
+**Nodes not found after build** — re-run the post-build script:
+
+```bash
+./scripts/post_build.sh
+source install/setup.bash
+```
+
+**Gazebo Gtk `xim` warnings** — harmless; safe to ignore.
+
+**Training stuck on Episode 1** — check that lidar topics are publishing (`ros2 topic hz /ugv1/scan`). If Gazebo crashed, restart the launch.
+
+**Every new terminal** needs both `setup.bash` files sourced before `ros2 launch`.
 
 ## License
 

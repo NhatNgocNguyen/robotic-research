@@ -3,7 +3,7 @@
 <package format="3">
   <name>ugv_control</name>
   <version>0.1.0</version>
-  <description>MADDPG+RBF and PD controllers for UGV formation control</description>
+  <description>SAC+ATT behavior-based cooperative navigation</description>
   <maintainer email="user@example.com">User</maintainer>
   <license>MIT</license>
 
@@ -12,6 +12,8 @@
   <depend>rclpy</depend>
   <depend>geometry_msgs</depend>
   <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>ros_gz_interfaces</depend>
   <depend>std_msgs</depend>
 
   <exec_depend>python3-numpy</exec_depend>

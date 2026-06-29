@@ -3,7 +3,7 @@
 <package format="3">
   <name>ugv_gazebo</name>
   <version>0.1.0</version>
-  <description>Gazebo simulation for UGV formation control</description>
+  <description>Gazebo world for behavior-based UGV navigation</description>
   <maintainer email="user@example.com">User</maintainer>
   <license>MIT</license>
 

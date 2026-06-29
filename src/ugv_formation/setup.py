@@ -1,6 +1,7 @@
-from setuptools import find_packages, setup
-import os
 from glob import glob
+import os
+
+from setuptools import find_packages, setup
 
 package_name = 'ugv_formation'
 
@@ -18,14 +19,12 @@ setup(
     zip_safe=True,
     maintainer='User',
     maintainer_email='user@example.com',
-    description='Mission scenarios for UGV formation control',
+    description='Launch files for SAC+ATT behavior-based navigation',
     license='MIT',
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'leader_sine = ugv_formation.mission_sine:main',
-            'leader_waypoint = ugv_formation.mission_waypoint:main',
-            'leader_mow = ugv_formation.mission_mow:main',
+            'world_pose_relay = ugv_formation.world_pose_relay:main',
         ],
     },
 )

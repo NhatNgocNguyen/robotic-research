@@ -3,7 +3,7 @@
 <package format="3">
   <name>ugv_formation</name>
   <version>0.1.0</version>
-  <description>Mission scenarios for UGV formation control</description>
+  <description>Launch files for SAC+ATT behavior-based navigation</description>
   <maintainer email="user@example.com">User</maintainer>
   <license>MIT</license>
 
@@ -12,6 +12,7 @@
   <depend>rclpy</depend>
   <depend>geometry_msgs</depend>
   <depend>nav_msgs</depend>
+  <depend>tf2_msgs</depend>
   <depend>ugv_control</depend>
   <depend>ugv_gazebo</depend>
 

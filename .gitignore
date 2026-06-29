@@ -28,3 +28,7 @@ Thumbs.db
 
 # ROS2
 *.log
+
+# Acados generated code
+src/ugv_control/ugv_control/behavior/acados_codegen/
+src/ugv_control/ugv_control/behavior/acados_ocp_agent*.json
