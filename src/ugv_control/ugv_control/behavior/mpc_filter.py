@@ -156,7 +156,6 @@ class MPCFilter:
         if self.run_once:
             self.acados_solver = self.acado_set(x0, agent_idx)
             self.acados_solver.options_set("print_level", 0)
-            self.acados_solver.options_set("qp_print_level", 0)
             self.u_calc = np.zeros((self.n_horizon, 2))
             self.run_once = False
 

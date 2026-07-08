@@ -11,9 +11,11 @@ ln -sf "$INSTALL_DIR/ugv_control/bin/behavior_controller" "$INSTALL_DIR/ugv_cont
 mkdir -p "$INSTALL_DIR/ugv_formation/lib/ugv_formation"
 ln -sf "$INSTALL_DIR/ugv_formation/bin/world_pose_relay" "$INSTALL_DIR/ugv_formation/lib/ugv_formation/world_pose_relay"
 
-# Use the active venv Python when CasADi/Acados are installed there (not system /usr/bin/python3).
+# Use the active env Python when ML/MPC deps live outside system /usr/bin/python3.
 if [ -n "$VIRTUAL_ENV" ] && [ -x "$VIRTUAL_ENV/bin/python3" ]; then
     PYTHON="$VIRTUAL_ENV/bin/python3"
+elif [ -n "$CONDA_PREFIX" ] && [ -x "$CONDA_PREFIX/bin/python3" ]; then
+    PYTHON="$CONDA_PREFIX/bin/python3"
 elif [ -x "$HOME/myenv/bin/python3" ]; then
     PYTHON="$HOME/myenv/bin/python3"
 else

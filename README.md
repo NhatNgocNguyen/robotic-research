@@ -40,7 +40,6 @@ export ACADOS_SOURCE_DIR=/path/to/acados
 ## Build
 
 ```bash
-cd ~/Research/Robotic/hawkbot-sim   # or your clone path
 source /opt/ros/jazzy/setup.bash
 colcon build --symlink-install
 ./scripts/post_build.sh              # required for Python executables

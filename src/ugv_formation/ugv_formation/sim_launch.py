@@ -24,7 +24,12 @@ def behavior_python_env_actions():
     return actions
 
 
-def behavior_simulation_actions():
+def _headless_by_default():
+    """Run Gazebo server-only when no display is available (e.g. WSL without WSLg)."""
+    return not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY")
+
+
+def behavior_simulation_actions(headless=None):
     pkg_ugv_description = get_package_share_directory("ugv_description")
     pkg_ugv_gazebo = get_package_share_directory("ugv_gazebo")
 
@@ -32,6 +37,9 @@ def behavior_simulation_actions():
     models_path = os.path.join(pkg_ugv_description, "models")
 
     robot_names = ["ugv1", "ugv2", "ugv3"]
+
+    if headless is None:
+        headless = _headless_by_default()
 
     gz_env = {
         "GZ_SIM_RESOURCE_PATH": models_path,
@@ -47,8 +55,13 @@ def behavior_simulation_actions():
         value="127.0.0.1",
     )
 
+    gz_cmd = ["gz", "sim", "-r"]
+    if headless:
+        gz_cmd.append("-s")
+    gz_cmd.append(world_file)
+
     gz_sim = ExecuteProcess(
-        cmd=["gz", "sim", "-r", world_file],
+        cmd=gz_cmd,
         output="screen",
         additional_env=gz_env,
     )

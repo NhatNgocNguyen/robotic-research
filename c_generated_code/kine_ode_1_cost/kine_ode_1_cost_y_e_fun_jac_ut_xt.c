@@ -35,7 +35,6 @@ extern "C" {
 #define casadi_s2 CASADI_PREFIX(s2)
 #define casadi_s3 CASADI_PREFIX(s3)
 #define casadi_s4 CASADI_PREFIX(s4)
-#define casadi_s5 CASADI_PREFIX(s5)
 #define casadi_sq CASADI_PREFIX(sq)
 
 /* Symbol visibility in DLLs */
@@ -56,15 +55,14 @@ extern "C" {
 casadi_real casadi_sq(casadi_real x) { return x*x;}
 
 static const casadi_int casadi_s0[3] = {3, 1, 1};
-static const casadi_int casadi_s1[3] = {0, 1, 1};
-static const casadi_int casadi_s2[3] = {0, 0, 1};
-static const casadi_int casadi_s3[3] = {6, 1, 1};
-static const casadi_int casadi_s4[12] = 
+static const casadi_int casadi_s1[3] = {0, 0, 1};
+static const casadi_int casadi_s2[3] = {6, 1, 1};
+static const casadi_int casadi_s3[12] = 
   {3, 3, 0, 2, 4, 6, 0, 1,
   0, 1, 0, 1};
-static const casadi_int casadi_s5[3] = {3, 0, 1};
+static const casadi_int casadi_s4[3] = {3, 0, 1};
 
-/* kine_ode_1_cost_y_e_fun_jac_ut_xt:(i0[3],i1[0],i2[0],i3[],i4[6])->(o0[3],o1[3x3,6nz],o2[3x0]) */
+/* kine_ode_1_cost_y_e_fun_jac_ut_xt:(i0[3],i1[],i2[],i3[],i4[6])->(o0[3],o1[3x3,6nz],o2[3x0]) */
 static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem) {
   casadi_real a00, a01, a02, a03, a04, a05, a06, a07, a08, a09, a10, a11;
   casadi_real a12, a13, a14, a15;
@@ -212,8 +210,8 @@ CASADI_SYMBOL_EXPORT const casadi_int* kine_ode_1_cost_y_e_fun_jac_ut_xt_sparsit
     case 0: return casadi_s0;
     case 1: return casadi_s1;
     case 2: return casadi_s1;
-    case 3: return casadi_s2;
-    case 4: return casadi_s3;
+    case 3: return casadi_s1;
+    case 4: return casadi_s2;
     default: return 0;
   }
 }
@@ -221,8 +219,8 @@ CASADI_SYMBOL_EXPORT const casadi_int* kine_ode_1_cost_y_e_fun_jac_ut_xt_sparsit
 CASADI_SYMBOL_EXPORT const casadi_int* kine_ode_1_cost_y_e_fun_jac_ut_xt_sparsity_out(casadi_int i) {
   switch (i) {
     case 0: return casadi_s0;
-    case 1: return casadi_s4;
-    case 2: return casadi_s5;
+    case 1: return casadi_s3;
+    case 2: return casadi_s4;
     default: return 0;
   }
 }

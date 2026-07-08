@@ -54,22 +54,19 @@ typedef struct kine_ode_2_sim_solver_capsule
     sim_opts *acados_sim_opts;
     sim_config *acados_sim_config;
     void *acados_sim_dims;
-    void *acados_sim_mem;
 
     /* external functions */
     // ERK
-    external_function_param_casadi * sim_expl_vde_forw;
+    external_function_param_casadi * sim_forw_vde_casadi;
     external_function_param_casadi * sim_vde_adj_casadi;
     external_function_param_casadi * sim_expl_ode_fun_casadi;
     external_function_param_casadi * sim_expl_ode_hess;
-    external_function_param_casadi * sim_expl_vde_forw_p;
 
     // IRK
     external_function_param_casadi * sim_impl_dae_fun;
     external_function_param_casadi * sim_impl_dae_fun_jac_x_xdot_z;
     external_function_param_casadi * sim_impl_dae_jac_x_xdot_u_z;
     external_function_param_casadi * sim_impl_dae_hess;
-    external_function_param_casadi * sim_impl_dae_jac_p;
 
     // GNSF
     external_function_param_casadi * sim_gnsf_phi_fun;
@@ -83,7 +80,7 @@ typedef struct kine_ode_2_sim_solver_capsule
 
 ACADOS_SYMBOL_EXPORT int kine_ode_2_acados_sim_create(kine_ode_2_sim_solver_capsule *capsule);
 ACADOS_SYMBOL_EXPORT int kine_ode_2_acados_sim_solve(kine_ode_2_sim_solver_capsule *capsule);
-
+ACADOS_SYMBOL_EXPORT void kine_ode_2_acados_sim_batch_solve(kine_ode_2_sim_solver_capsule **capsules, int N_batch);
 ACADOS_SYMBOL_EXPORT int kine_ode_2_acados_sim_free(kine_ode_2_sim_solver_capsule *capsule);
 ACADOS_SYMBOL_EXPORT int kine_ode_2_acados_sim_update_params(kine_ode_2_sim_solver_capsule *capsule, double *value, int np);
 
@@ -93,7 +90,7 @@ ACADOS_SYMBOL_EXPORT sim_out * kine_ode_2_acados_get_sim_out(kine_ode_2_sim_solv
 ACADOS_SYMBOL_EXPORT void * kine_ode_2_acados_get_sim_dims(kine_ode_2_sim_solver_capsule *capsule);
 ACADOS_SYMBOL_EXPORT sim_opts * kine_ode_2_acados_get_sim_opts(kine_ode_2_sim_solver_capsule *capsule);
 ACADOS_SYMBOL_EXPORT sim_solver * kine_ode_2_acados_get_sim_solver(kine_ode_2_sim_solver_capsule *capsule);
-ACADOS_SYMBOL_EXPORT void * kine_ode_2_acados_get_sim_mem(kine_ode_2_sim_solver_capsule *capsule);
+
 
 ACADOS_SYMBOL_EXPORT kine_ode_2_sim_solver_capsule * kine_ode_2_acados_sim_solver_create_capsule(void);
 ACADOS_SYMBOL_EXPORT int kine_ode_2_acados_sim_solver_free_capsule(kine_ode_2_sim_solver_capsule *capsule);

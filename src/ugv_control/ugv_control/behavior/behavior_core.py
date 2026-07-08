@@ -215,7 +215,7 @@ class BehaviorCore:
         return chain
 
     def _record_step_collisions(self, dones):
-        """Count each agent in a contact event once per step (not only the lead lidar hit)."""
+        """Count one collision event per step, even when multiple robots are involved."""
         involved = set()
         for i in range(NUM_AGENTS):
             scan_min = self._scan_min_raw(i)
@@ -233,7 +233,7 @@ class BehaviorCore:
                     involved.add(i)
 
         involved = self._expand_formation_collision_chain(involved)
-        self.cols += len(involved)
+        self.cols += 1
 
     def get_agent_state(self, ind):
         heading_r = self.heading_rob_goal[ind]
