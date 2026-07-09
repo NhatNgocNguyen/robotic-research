@@ -184,7 +184,7 @@ hawkbot-sim/
 - **Actor (per agent)**: CNN over 40-ray lidar + MLP over 12D state → linear/angular velocity
 - **Critic**: Centralized attention over all 3 agents (dual Q-networks)
 - **Safety**: MPC filter clamps RL actions (Acados); passthrough if Acados is not installed
-- **Reward**: Inter-robot distance, goal distance, MPC tracking error, collision penalty
+- **Reward**: Formation spacing, centroid goal distance, obstacle clearance (`-d_obs`), MPC tracking error, collision penalty
 
 ## Troubleshooting
 

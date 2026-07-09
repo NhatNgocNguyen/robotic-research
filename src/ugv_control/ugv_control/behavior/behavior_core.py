@@ -77,6 +77,7 @@ class BehaviorCore:
         self.centroid_pos_x = 0.0
         self.centroid_pos_y = 0.0
         self.min_scan = 0.0
+        self.closest_obst_dist = np.zeros(NUM_AGENTS)
 
         self.mpc_filters = [create_mpc_filter() for _ in range(NUM_AGENTS)]
 
@@ -313,6 +314,7 @@ class BehaviorCore:
         elif rad < -pi:
             rad += 2 * pi
         self.min_scan = float(min(scan))
+        self.closest_obst_dist[ind] = float(min_scan)
 
         past_v, past_w = normalize_action(self.past_action[ind, 0], self.past_action[ind, 1])
         state_actor = [
@@ -354,7 +356,9 @@ class BehaviorCore:
         r3 = -3.5 * self.goal_distance
         r4 = -5.0 * abs(self.action[ind, 0] - self.ret_act[ind, 0])
         r5 = -5.0 * abs(self.action[ind, 1] - self.ret_act[ind, 1])
-        reward = r1 + r2 + r3 + r4 + r5
+        # Paper r_i^obs: negative distance to closest obstacle (d_i^obs from lidar).
+        r6 = -self.closest_obst_dist[ind]
+        reward = r1 + r2 + r3 + r4 + r5 + r6
 
         if done:
             reward = -7000.0
@@ -468,6 +472,7 @@ class BehaviorCore:
         self.get_goalbox = False
         self.cntr_rewards = 0
         self.obst_dist = np.full(6, 5.0)
+        self.closest_obst_dist = np.zeros(NUM_AGENTS)
         self.sample_goal()
         robot_poses = self.sample_reset_poses()
         obstacle_poses = self.sample_obstacle_poses(active=use_obstacles)
