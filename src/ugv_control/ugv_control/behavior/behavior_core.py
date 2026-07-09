@@ -21,6 +21,7 @@ STUCK_NEAR_RANGE = 0.25
 STUCK_STEPS = 30
 # Matches MPC / training arena bounds (formation_behavior_world walls at ±5 m).
 WORLD_BOUND = 4.65
+HIDDEN_OBSTACLE_XY = (20.0, 20.0)
 
 
 def wrap_angle(angle):
@@ -97,6 +98,22 @@ class BehaviorCore:
             yaw = thetas[random.randint(0, 2)]
             poses.append({"x": x, "y": y, "z": 0.1, "yaw": yaw})
         return poses
+
+    def sample_obstacle_poses(self, active=True):
+        """Random obstacle layout for eval; park off-screen when inactive."""
+        if not active:
+            return [
+                {"x": HIDDEN_OBSTACLE_XY[0], "y": HIDDEN_OBSTACLE_XY[1], "z": 0.25}
+                for _ in range(3)
+            ]
+        return [
+            {"x": random.uniform(-3.5, 3.5), "y": random.uniform(-3.5, 3.5), "z": 0.25}
+            for _ in range(3)
+        ]
+
+    def reset_eval_trial(self, dist_robots=1.5, use_obstacles=False):
+        """Paper-style single-goal eval reset with fixed formation spacing."""
+        return self.reset_episode(use_obstacles=use_obstacles, dist_robots=dist_robots)
 
     def update_robot_state(self, positions, yaws, scans):
         self.past_position = self.position.copy()
@@ -434,8 +451,11 @@ class BehaviorCore:
         self.run_mpc(action, past_action)
         return self.evaluate(action, past_action)
 
-    def reset_episode(self):
-        self.dist_robots = random.choice([1.0, 1.5, 1.25])
+    def reset_episode(self, use_obstacles=False, dist_robots=None):
+        if dist_robots is None:
+            self.dist_robots = random.choice([1.0, 1.5, 1.25])
+        else:
+            self.dist_robots = float(dist_robots)
         self.cols = 0
         self.goals_cnt = 0
         self.stopped = np.zeros(NUM_AGENTS, dtype=int)
@@ -449,7 +469,9 @@ class BehaviorCore:
         self.cntr_rewards = 0
         self.obst_dist = np.full(6, 5.0)
         self.sample_goal()
-        return self.sample_reset_poses()
+        robot_poses = self.sample_reset_poses()
+        obstacle_poses = self.sample_obstacle_poses(active=use_obstacles)
+        return robot_poses, obstacle_poses
 
     def build_initial_states(self):
         states = np.zeros((NUM_AGENTS, self.act_state_dim), dtype=np.float32)

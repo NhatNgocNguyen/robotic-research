@@ -46,10 +46,14 @@ class BehaviorTrainer(Node):
         self.declare_parameter("max_steps", 1500)
         self.declare_parameter("num_episodes", 4000)
         self.declare_parameter("checkpoint_interval", 100)
-        self.declare_parameter("output_dir", "./checkpoints_behavior")
+        self.declare_parameter("output_dir", "./checkpoints")
         self.declare_parameter("world_name", "formation_world")
         self.declare_parameter("train_interval", 4)
         self.declare_parameter("train_batch_size", 0)
+        self.declare_parameter("training_stage", 0)
+        self.declare_parameter("stage1_episodes", 4000)
+        self.declare_parameter("stage2_episodes", 4000)
+        self.declare_parameter("pretrained_model_path", "")
 
         self.control_rate = self.get_parameter("control_rate").value
         self.max_steps = self.get_parameter("max_steps").value
@@ -58,6 +62,10 @@ class BehaviorTrainer(Node):
         self.output_dir = self.get_parameter("output_dir").value
         self.world_name = self.get_parameter("world_name").value
         self.train_interval = max(1, int(self.get_parameter("train_interval").value))
+        self.training_stage = int(self.get_parameter("training_stage").value)
+        self.stage1_episodes = int(self.get_parameter("stage1_episodes").value)
+        self.stage2_episodes = int(self.get_parameter("stage2_episodes").value)
+        self.pretrained_model_path = self.get_parameter("pretrained_model_path").value
         train_batch_size = int(self.get_parameter("train_batch_size").value)
         if train_batch_size <= 0:
             train_batch_size = 256 if device.type == "cuda" else 128
@@ -66,7 +74,11 @@ class BehaviorTrainer(Node):
         if device.type == "cpu":
             torch.set_num_threads(4)
 
+        if self.training_stage not in (0, 1, 2):
+            raise ValueError("training_stage must be 0 (full curriculum), 1, or 2")
+
         os.makedirs(self.output_dir, exist_ok=True)
+        self._configure_training_stage()
 
         seed = random.randint(1, 100)
         random.seed(seed)
@@ -121,6 +133,9 @@ class BehaviorTrainer(Node):
             self.replay_buffer,
             batch_size=self.train_batch_size,
         )
+        if self.pretrained_model_path:
+            self.policy.load(self.pretrained_model_path)
+            self.get_logger().info(f"Loaded pretrained model: {self.pretrained_model_path}")
 
         self._policy_lock = threading.Lock()
         self._train_thread = None
@@ -128,6 +143,7 @@ class BehaviorTrainer(Node):
         self._episode_start_time = None
 
         self.episode = 0
+        self._stage_episode = 0
         self.step = 0
         self.state_c = None
         self.state_act = None
@@ -144,7 +160,79 @@ class BehaviorTrainer(Node):
         self.get_logger().info(
             f"SAC train_interval={self.train_interval}, batch_size={self.train_batch_size}"
         )
+        self.get_logger().info(self._stage_description())
         self.get_logger().info("Behavior-based SAC+ATT trainer initialized")
+
+    def _configure_training_stage(self):
+        if self.training_stage == 1:
+            self._current_stage = 1
+            self._use_obstacles = False
+            self.stage1_episodes = self.num_episodes
+            self._active_output_dir = os.path.join(self.output_dir, "stage1")
+        elif self.training_stage == 2:
+            if not self.pretrained_model_path:
+                raise ValueError("pretrained_model_path is required when training_stage=2")
+            self._current_stage = 2
+            self._use_obstacles = True
+            self.stage2_episodes = self.num_episodes
+            self._active_output_dir = os.path.join(self.output_dir, "stage2")
+        else:
+            self._current_stage = 1
+            self._use_obstacles = False
+            self._active_output_dir = os.path.join(self.output_dir, "stage1")
+        os.makedirs(self._active_output_dir, exist_ok=True)
+
+    def _stage_episode_limit(self):
+        if self._current_stage == 1:
+            return self.stage1_episodes
+        return self.stage2_episodes
+
+    def _stage_description(self):
+        if self.training_stage == 0:
+            return (
+                f"Paper curriculum: stage 1 ({self.stage1_episodes} eps, no obstacles) -> "
+                f"stage 2 ({self.stage2_episodes} eps, obstacles)"
+            )
+        if self.training_stage == 1:
+            return f"Stage 1 only: {self.stage1_episodes} episodes, empty room, no obstacles"
+        return f"Stage 2 only: {self.stage2_episodes} episodes, obstacles enabled"
+
+    def _episode_label(self):
+        return f"Stage {self._current_stage} episode {self._stage_episode}/{self._stage_episode_limit()}"
+
+    def _training_finished(self):
+        if self.training_stage == 1:
+            return self._stage_episode >= self.stage1_episodes
+        if self.training_stage == 2:
+            return self._stage_episode >= self.stage2_episodes
+        return self._current_stage == 2 and self._stage_episode >= self.stage2_episodes
+
+    def _should_transition_to_stage2(self):
+        return (
+            self.training_stage == 0
+            and self._current_stage == 1
+            and self._stage_episode >= self.stage1_episodes
+        )
+
+    def _transition_to_stage2(self):
+        self._wait_for_policy()
+        final_path = os.path.join(self.output_dir, "stage1", "stage1_final")
+        self.policy.save(final_path)
+        self.get_logger().info("=" * 72)
+        self.get_logger().info(
+            f"Stage 1 complete ({self.stage1_episodes} episodes, no obstacles). "
+            f"Saved checkpoint: {final_path}"
+        )
+        self.get_logger().info(
+            "Stage 2: loading continues from stage 1 weights, enabling random obstacles"
+        )
+        self.get_logger().info("=" * 72)
+        self._current_stage = 2
+        self._stage_episode = 0
+        self._use_obstacles = True
+        self._active_output_dir = os.path.join(self.output_dir, "stage2")
+        os.makedirs(self._active_output_dir, exist_ok=True)
+        self._training_active_logged = False
 
     def _warmup_mpc_solvers(self):
         """Compile each agent's MPC solver once at startup (paper keeps filters across episodes)."""
@@ -224,13 +312,14 @@ class BehaviorTrainer(Node):
         for pub in self.cmd_pubs:
             pub.publish(stop)
 
-    def _reset_episode_world(self, robot_poses):
+    def _reset_episode_world(self, robot_poses, obstacle_poses):
         self._stop_robots()
         failed = self.episode_reset.reset_episode(
             ROBOT_NAMES,
             robot_poses,
             self.core.goal_x,
             self.core.goal_y,
+            obstacle_poses=obstacle_poses,
         )
         if failed:
             self.get_logger().warn(f"Episode reset pose failures: {', '.join(failed)}")
@@ -243,7 +332,10 @@ class BehaviorTrainer(Node):
             pub.publish(cmd)
 
     def _begin_episode(self):
-        if self.episode >= self.num_episodes:
+        if self._should_transition_to_stage2():
+            self._transition_to_stage2()
+
+        if self._training_finished():
             self.get_logger().info("Training complete")
             self._stop_robots()
             if hasattr(self, "_timer") and self._timer is not None:
@@ -251,8 +343,9 @@ class BehaviorTrainer(Node):
             return
 
         self.episode += 1
+        self._stage_episode += 1
         self.step = 0
-        robot_poses = self.core.reset_episode()
+        robot_poses, obstacle_poses = self.core.reset_episode(use_obstacles=self._use_obstacles)
         self._odom_spawn = [
             {"x": pose["x"], "y": pose["y"], "yaw": float(pose.get("yaw", 0.0))}
             for pose in robot_poses
@@ -270,11 +363,13 @@ class BehaviorTrainer(Node):
         self.norm_scans = None
         self._last_goals_cnt = 0
         self._episode_start_time = time.monotonic()
-        self._reset_episode_world(robot_poses)
+        self._reset_episode_world(robot_poses, obstacle_poses)
         self._odom_baseline = [None] * NUM_AGENTS
         self._wait_for_sensors_after_reset()
+        obstacle_msg = "obstacles on" if self._use_obstacles else "no obstacles"
         self.get_logger().info(
-            f"Episode {self.episode}/{self.num_episodes} | goal=({self.core.goal_x:.2f}, {self.core.goal_y:.2f})"
+            f"{self._episode_label()} | {obstacle_msg} | "
+            f"goal=({self.core.goal_x:.2f}, {self.core.goal_y:.2f})"
         )
 
     def _wait_for_policy(self):
@@ -302,7 +397,7 @@ class BehaviorTrainer(Node):
         self._train_thread.start()
 
     def _training_step(self):
-        if self.episode > self.num_episodes:
+        if self._training_finished() and not self._deferred_episode_start:
             return
 
         if self._deferred_episode_start:
@@ -369,7 +464,7 @@ class BehaviorTrainer(Node):
         if self.step % 100 == 0:
             elapsed = time.monotonic() - self._episode_start_time
             self.get_logger().info(
-                f"Episode {self.episode} step {self.step}/{self.max_steps} "
+                f"{self._episode_label()} step {self.step}/{self.max_steps} "
                 f"({elapsed:.0f}s elapsed, buffer={self.replay_buffer.len()})"
             )
 
@@ -383,15 +478,27 @@ class BehaviorTrainer(Node):
                 self._stop_robots()
             avg_reward = float(np.sum(reward) / NUM_AGENTS)
             self.get_logger().info(
-                f"Episode {self.episode} finished: steps={self.step}, reward={avg_reward:.1f}, "
+                f"{self._episode_label()} finished: steps={self.step}, reward={avg_reward:.1f}, "
                 f"form_error={form_error:.3f}, cols={cols}, goals={goals}, "
                 f"cmd=({float(np.mean(np.abs(filtered_actions[:, 0]))):.3f}, "
                 f"{float(np.mean(np.abs(filtered_actions[:, 1]))):.3f})"
             )
-            if self.episode % self.checkpoint_interval == 0:
-                path = os.path.join(self.output_dir, f"episode_{self.episode}")
+            if self._stage_episode % self.checkpoint_interval == 0:
+                path = os.path.join(self._active_output_dir, f"episode_{self._stage_episode}")
                 self.policy.save(path)
                 self.get_logger().info(f"Saved checkpoint: {path}")
+            if (
+                self._current_stage == 1
+                and self._stage_episode >= self.stage1_episodes
+                and self.training_stage == 1
+            ):
+                final_path = os.path.join(self.output_dir, "stage1", "stage1_final")
+                self.policy.save(final_path)
+                self.get_logger().info(f"Stage 1 final checkpoint: {final_path}")
+            if self._current_stage == 2 and self._stage_episode >= self.stage2_episodes:
+                final_path = os.path.join(self.output_dir, "stage2", "stage2_final")
+                self.policy.save(final_path)
+                self.get_logger().info(f"Stage 2 final checkpoint: {final_path}")
             self._begin_episode()
 
 

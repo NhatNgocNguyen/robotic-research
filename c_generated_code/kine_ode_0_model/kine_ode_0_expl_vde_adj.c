@@ -66,21 +66,19 @@ static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw,
   a2=arg[2]? arg[2][0] : 0;
   a3=arg[1]? arg[1][1] : 0;
   a4=(a2*a3);
-  a1=(a1*a4);
-  a4=sin(a0);
+  a4=(a1*a4);
+  a0=sin(a0);
   a5=arg[1]? arg[1][0] : 0;
   a2=(a2*a5);
-  a4=(a4*a2);
-  a1=(a1-a4);
-  if (res[0]!=0) res[0][2]=a1;
-  a1=sin(a0);
-  a1=(a1*a3);
-  a0=cos(a0);
-  a0=(a0*a5);
-  a1=(a1+a0);
-  if (res[0]!=0) res[0][3]=a1;
-  a1=arg[1]? arg[1][2] : 0;
-  if (res[0]!=0) res[0][4]=a1;
+  a2=(a0*a2);
+  a4=(a4-a2);
+  if (res[0]!=0) res[0][2]=a4;
+  a0=(a0*a3);
+  a1=(a1*a5);
+  a0=(a0+a1);
+  if (res[0]!=0) res[0][3]=a0;
+  a0=arg[1]? arg[1][2] : 0;
+  if (res[0]!=0) res[0][4]=a0;
   return 0;
 }
 

@@ -22,6 +22,7 @@ setup(
         'console_scripts': [
             'behavior_train_node = ugv_control.behavior_train_node:main',
             'behavior_controller = ugv_control.behavior_controller:main',
+            'behavior_eval_node = ugv_control.behavior_eval_node:main',
         ],
     },
 )

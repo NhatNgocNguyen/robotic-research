@@ -73,22 +73,30 @@ int kine_ode_1_acados_sim_create(kine_ode_1_sim_solver_capsule * capsule)
     const int np = KINE_ODE_1_NP;
     bool tmp_bool;
 
-    
     double Tsim = 0.1;
+
+    capsule->acados_sim_mem = NULL;
+
+    external_function_opts ext_fun_opts;
+    external_function_opts_set_to_default(&ext_fun_opts);
+    ext_fun_opts.external_workspace = false;
 
     
     // explicit ode
-    capsule->sim_forw_vde_casadi = (external_function_param_casadi *) malloc(sizeof(external_function_param_casadi));
+    capsule->sim_expl_vde_forw = (external_function_param_casadi *) malloc(sizeof(external_function_param_casadi));
     capsule->sim_vde_adj_casadi = (external_function_param_casadi *) malloc(sizeof(external_function_param_casadi));
     capsule->sim_expl_ode_fun_casadi = (external_function_param_casadi *) malloc(sizeof(external_function_param_casadi));
+    
+        capsule->sim_expl_vde_forw_p = NULL;
+    
 
-    capsule->sim_forw_vde_casadi->casadi_fun = &kine_ode_1_expl_vde_forw;
-    capsule->sim_forw_vde_casadi->casadi_n_in = &kine_ode_1_expl_vde_forw_n_in;
-    capsule->sim_forw_vde_casadi->casadi_n_out = &kine_ode_1_expl_vde_forw_n_out;
-    capsule->sim_forw_vde_casadi->casadi_sparsity_in = &kine_ode_1_expl_vde_forw_sparsity_in;
-    capsule->sim_forw_vde_casadi->casadi_sparsity_out = &kine_ode_1_expl_vde_forw_sparsity_out;
-    capsule->sim_forw_vde_casadi->casadi_work = &kine_ode_1_expl_vde_forw_work;
-    external_function_param_casadi_create(capsule->sim_forw_vde_casadi, np);
+    capsule->sim_expl_vde_forw->casadi_fun = &kine_ode_1_expl_vde_forw;
+    capsule->sim_expl_vde_forw->casadi_n_in = &kine_ode_1_expl_vde_forw_n_in;
+    capsule->sim_expl_vde_forw->casadi_n_out = &kine_ode_1_expl_vde_forw_n_out;
+    capsule->sim_expl_vde_forw->casadi_sparsity_in = &kine_ode_1_expl_vde_forw_sparsity_in;
+    capsule->sim_expl_vde_forw->casadi_sparsity_out = &kine_ode_1_expl_vde_forw_sparsity_out;
+    capsule->sim_expl_vde_forw->casadi_work = &kine_ode_1_expl_vde_forw_work;
+    external_function_param_casadi_create(capsule->sim_expl_vde_forw, np, &ext_fun_opts);
 
     capsule->sim_vde_adj_casadi->casadi_fun = &kine_ode_1_expl_vde_adj;
     capsule->sim_vde_adj_casadi->casadi_n_in = &kine_ode_1_expl_vde_adj_n_in;
@@ -96,7 +104,7 @@ int kine_ode_1_acados_sim_create(kine_ode_1_sim_solver_capsule * capsule)
     capsule->sim_vde_adj_casadi->casadi_sparsity_in = &kine_ode_1_expl_vde_adj_sparsity_in;
     capsule->sim_vde_adj_casadi->casadi_sparsity_out = &kine_ode_1_expl_vde_adj_sparsity_out;
     capsule->sim_vde_adj_casadi->casadi_work = &kine_ode_1_expl_vde_adj_work;
-    external_function_param_casadi_create(capsule->sim_vde_adj_casadi, np);
+    external_function_param_casadi_create(capsule->sim_vde_adj_casadi, np, &ext_fun_opts);
 
     capsule->sim_expl_ode_fun_casadi->casadi_fun = &kine_ode_1_expl_ode_fun;
     capsule->sim_expl_ode_fun_casadi->casadi_n_in = &kine_ode_1_expl_ode_fun_n_in;
@@ -104,7 +112,9 @@ int kine_ode_1_acados_sim_create(kine_ode_1_sim_solver_capsule * capsule)
     capsule->sim_expl_ode_fun_casadi->casadi_sparsity_in = &kine_ode_1_expl_ode_fun_sparsity_in;
     capsule->sim_expl_ode_fun_casadi->casadi_sparsity_out = &kine_ode_1_expl_ode_fun_sparsity_out;
     capsule->sim_expl_ode_fun_casadi->casadi_work = &kine_ode_1_expl_ode_fun_work;
-    external_function_param_casadi_create(capsule->sim_expl_ode_fun_casadi, np);
+    external_function_param_casadi_create(capsule->sim_expl_ode_fun_casadi, np, &ext_fun_opts);
+
+    
 
     
 
@@ -122,6 +132,7 @@ int kine_ode_1_acados_sim_create(kine_ode_1_sim_solver_capsule * capsule)
     sim_dims_set(kine_ode_1_sim_config, kine_ode_1_sim_dims, "nx", &nx);
     sim_dims_set(kine_ode_1_sim_config, kine_ode_1_sim_dims, "nu", &nu);
     sim_dims_set(kine_ode_1_sim_config, kine_ode_1_sim_dims, "nz", &nz);
+    sim_dims_set(kine_ode_1_sim_config, kine_ode_1_sim_dims, "np", &np);
 
 
     // sim opts
@@ -154,16 +165,19 @@ int kine_ode_1_acados_sim_create(kine_ode_1_sim_solver_capsule * capsule)
 
     // model functions
     kine_ode_1_sim_config->model_set(kine_ode_1_sim_in->model,
-                 "expl_vde_forw", capsule->sim_forw_vde_casadi);
+                 "expl_vde_forw", capsule->sim_expl_vde_forw);
     kine_ode_1_sim_config->model_set(kine_ode_1_sim_in->model,
                  "expl_vde_adj", capsule->sim_vde_adj_casadi);
     kine_ode_1_sim_config->model_set(kine_ode_1_sim_in->model,
                  "expl_ode_fun", capsule->sim_expl_ode_fun_casadi);
+    
 
     // sim solver
     sim_solver *kine_ode_1_sim_solver = sim_solver_create(kine_ode_1_sim_config,
-                                               kine_ode_1_sim_dims, kine_ode_1_sim_opts);
+                                               kine_ode_1_sim_dims, kine_ode_1_sim_opts, kine_ode_1_sim_in);
     capsule->acados_sim_solver = kine_ode_1_sim_solver;
+
+    capsule->acados_sim_mem = kine_ode_1_sim_solver->mem;
 
 
     /* initialize parameter values */
@@ -227,17 +241,6 @@ int kine_ode_1_acados_sim_solve(kine_ode_1_sim_solver_capsule *capsule)
 }
 
 
-void kine_ode_1_acados_sim_batch_solve(kine_ode_1_sim_solver_capsule ** capsules, int N_batch)
-{
-
-    for (int i = 0; i < N_batch; i++)
-    {
-        sim_solve(capsules[i]->acados_sim_solver, capsules[i]->acados_sim_in, capsules[i]->acados_sim_out);
-    }
-
-
-    return;
-}
 
 
 int kine_ode_1_acados_sim_free(kine_ode_1_sim_solver_capsule *capsule)
@@ -251,12 +254,14 @@ int kine_ode_1_acados_sim_free(kine_ode_1_sim_solver_capsule *capsule)
     sim_config_destroy(capsule->acados_sim_config);
 
     // free external function
-    external_function_param_casadi_free(capsule->sim_forw_vde_casadi);
+    external_function_param_casadi_free(capsule->sim_expl_vde_forw);
     external_function_param_casadi_free(capsule->sim_vde_adj_casadi);
     external_function_param_casadi_free(capsule->sim_expl_ode_fun_casadi);
-    free(capsule->sim_forw_vde_casadi);
+    
+    free(capsule->sim_expl_vde_forw);
     free(capsule->sim_vde_adj_casadi);
     free(capsule->sim_expl_ode_fun_casadi);
+    
 
     return 0;
 }
@@ -272,9 +277,10 @@ int kine_ode_1_acados_sim_update_params(kine_ode_1_sim_solver_capsule *capsule, 
             " External function has %i parameters. Exiting.\n", np, casadi_np);
         exit(1);
     }
-    capsule->sim_forw_vde_casadi[0].set_param(capsule->sim_forw_vde_casadi, p);
+    capsule->sim_expl_vde_forw[0].set_param(capsule->sim_expl_vde_forw, p);
     capsule->sim_vde_adj_casadi[0].set_param(capsule->sim_vde_adj_casadi, p);
     capsule->sim_expl_ode_fun_casadi[0].set_param(capsule->sim_expl_ode_fun_casadi, p);
+    
 
     return status;
 }
@@ -308,5 +314,10 @@ sim_opts * kine_ode_1_acados_get_sim_opts(kine_ode_1_sim_solver_capsule *capsule
 sim_solver  * kine_ode_1_acados_get_sim_solver(kine_ode_1_sim_solver_capsule *capsule)
 {
     return capsule->acados_sim_solver;
+};
+
+void * kine_ode_1_acados_get_sim_mem(kine_ode_1_sim_solver_capsule *capsule)
+{
+    return capsule->acados_sim_mem;
 };
 

@@ -52,6 +52,15 @@ Re-run `colcon build` and `./scripts/post_build.sh` after changing Python code.
 
 ### Train
 
+The paper uses a **two-stage curriculum** (4,000 episodes each):
+
+| Stage | Environment | Goal |
+|-------|-------------|------|
+| **1** | Empty walled room, no obstacles | Learn formation + centroid navigation |
+| **2** | Random cylindrical obstacles | Continue from stage 1 checkpoint + obstacle avoidance |
+
+**Full curriculum (recommended — matches the paper):**
+
 ```bash
 source /opt/ros/jazzy/setup.bash
 source install/setup.bash
@@ -59,26 +68,34 @@ source install/setup.bash
 ros2 launch ugv_formation train.launch.py
 ```
 
-This starts Gazebo, spawns 3 UGVs, and runs the SAC+ATT training loop at 20 Hz.
+This runs stage 1 (4,000 eps, no obstacles), saves `./checkpoints/stage1/stage1_final`, then automatically continues stage 2 (4,000 eps, obstacles) and saves `./checkpoints/stage2/stage2_final`.
 
-Checkpoints are saved to `./checkpoints/` (every 100 episodes by default).
-
-**Launch parameters** (optional):
+**Stage 1 only:**
 
 ```bash
-ros2 launch ugv_formation train.launch.py \
-  num_episodes:=1000 \
-  checkpoint_interval:=50 \
-  output_dir:=./checkpoints
+ros2 launch ugv_formation train.launch.py training_stage:=1
 ```
+
+**Stage 2 only** (load a stage 1 checkpoint):
+
+```bash
+ros2 launch ugv_formation train_stage2.launch.py \
+  pretrained_model_path:=./checkpoints/stage1/stage1_final
+```
+
+Checkpoints are saved per stage under `./checkpoints/stage1/` and `./checkpoints/stage2/` (every 100 episodes by default).
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
+| `training_stage` | `0` | `0`=full curriculum, `1`=stage 1 only, `2`=stage 2 only |
+| `stage1_episodes` | `4000` | Stage 1 episodes (empty room) |
+| `stage2_episodes` | `4000` | Stage 2 episodes (with obstacles) |
+| `num_episodes` | `4000` | Episodes when running stage 1 or 2 alone |
+| `pretrained_model_path` | `""` | Required for `training_stage:=2` |
 | `control_rate` | `20.0` | Control / training step rate (Hz) |
 | `max_steps` | `1500` | Steps per episode |
-| `num_episodes` | `4000` | Total training episodes |
-| `checkpoint_interval` | `100` | Save model every N episodes |
-| `output_dir` | `./checkpoints` | Checkpoint directory |
+| `checkpoint_interval` | `100` | Save model every N episodes per stage |
+| `output_dir` | `./checkpoints` | Checkpoint root directory |
 
 ### Test a trained policy
 
@@ -92,6 +109,31 @@ ros2 launch ugv_formation test.launch.py \
 | `model_path` | `./checkpoints/episode_100` | Checkpoint prefix (no file extension) |
 | `dist_robots` | `1.5` | Desired inter-robot distance (m) |
 | `control_rate` | `20.0` | Control rate (Hz) |
+
+### Evaluate (paper-style)
+
+Runs randomized goal-reaching trials and reports success / collision / timeout rates (Table I goal-reaching columns from the paper).
+
+```bash
+ros2 launch ugv_formation eval.launch.py \
+  model_path:=./checkpoints/stage2/stage2_final \
+  num_trials:=100
+```
+
+Use `num_trials:=1000` to match the paper. Results are saved to `./eval_results/eval_results.json`.
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `model_path` | `./checkpoints/stage2/stage2_final` | Checkpoint prefix (no file extension) |
+| `num_trials` | `100` | Trials per scenario (paper uses 1000) |
+| `max_steps` | `1500` | Max steps per trial |
+| `dist_robots` | `1.5` | Fixed inter-robot distance (m) |
+| `scenario` | `all` | `all`, `no_obstacles`, or `with_obstacles` |
+| `use_mpc` | `true` | Enable MPC safety filter during eval |
+| `output_dir` | `./eval_results` | JSON results directory |
+| `control_rate` | `20.0` | Control rate (Hz) |
+
+Metrics per trial: **success** (centroid reaches goal), **collision** (contact or stuck), **timeout** (max steps), plus completion time and average formation error.
 
 A checkpoint prefix `episode_100` loads these files:
 
@@ -129,7 +171,9 @@ hawkbot-sim/
 │   └── ugv_formation/
 │       ├── launch/
 │       │   ├── train.launch.py
-│       │   └── test.launch.py
+│       │   ├── train_stage2.launch.py
+│       │   ├── test.launch.py
+│       │   └── eval.launch.py
 │       └── ugv_formation/sim_launch.py
 ├── scripts/post_build.sh
 └── checkpoints/                       # created during training (gitignored)

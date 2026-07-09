@@ -40,6 +40,7 @@
 #define KINE_ODE_1_NZ     0
 #define KINE_ODE_1_NU     2
 #define KINE_ODE_1_NP     6
+#define KINE_ODE_1_NP_GLOBAL     0
 #define KINE_ODE_1_NBX    3
 #define KINE_ODE_1_NBX0   3
 #define KINE_ODE_1_NBU    2
@@ -94,10 +95,13 @@ typedef struct kine_ode_1_solver_capsule
     unsigned int nlp_np;
 
     /* external functions */
+
     // dynamics
 
-    external_function_external_param_casadi *forw_vde_casadi;
+    external_function_external_param_casadi *expl_vde_forw;
+    external_function_external_param_casadi *expl_vde_forw_p;
     external_function_external_param_casadi *expl_ode_fun;
+    external_function_external_param_casadi *expl_vde_adj;
 
 
 
@@ -106,19 +110,16 @@ typedef struct kine_ode_1_solver_capsule
 
     external_function_external_param_casadi *cost_y_fun;
     external_function_external_param_casadi *cost_y_fun_jac_ut_xt;
-    external_function_external_param_casadi *cost_y_hess;
 
 
 
     external_function_external_param_casadi cost_y_0_fun;
     external_function_external_param_casadi cost_y_0_fun_jac_ut_xt;
-    external_function_external_param_casadi cost_y_0_hess;
 
 
 
     external_function_external_param_casadi cost_y_e_fun;
     external_function_external_param_casadi cost_y_e_fun_jac_ut_xt;
-    external_function_external_param_casadi cost_y_e_hess;
 
 
     // constraints
@@ -155,13 +156,16 @@ ACADOS_SYMBOL_EXPORT int kine_ode_1_acados_update_time_steps(kine_ode_1_solver_c
 ACADOS_SYMBOL_EXPORT int kine_ode_1_acados_update_qp_solver_cond_N(kine_ode_1_solver_capsule * capsule, int qp_solver_cond_N);
 ACADOS_SYMBOL_EXPORT int kine_ode_1_acados_update_params(kine_ode_1_solver_capsule * capsule, int stage, double *value, int np);
 ACADOS_SYMBOL_EXPORT int kine_ode_1_acados_update_params_sparse(kine_ode_1_solver_capsule * capsule, int stage, int *idx, double *p, int n_update);
+ACADOS_SYMBOL_EXPORT int kine_ode_1_acados_set_p_global_and_precompute_dependencies(kine_ode_1_solver_capsule* capsule, double* data, int data_len);
 
 ACADOS_SYMBOL_EXPORT int kine_ode_1_acados_solve(kine_ode_1_solver_capsule * capsule);
-ACADOS_SYMBOL_EXPORT void kine_ode_1_acados_batch_solve(kine_ode_1_solver_capsule ** capsules, int N_batch);
+ACADOS_SYMBOL_EXPORT int kine_ode_1_acados_setup_qp_matrices_and_factorize(kine_ode_1_solver_capsule* capsule);
+
+
+
 ACADOS_SYMBOL_EXPORT int kine_ode_1_acados_free(kine_ode_1_solver_capsule * capsule);
 ACADOS_SYMBOL_EXPORT void kine_ode_1_acados_print_stats(kine_ode_1_solver_capsule * capsule);
 ACADOS_SYMBOL_EXPORT int kine_ode_1_acados_custom_update(kine_ode_1_solver_capsule* capsule, double* data, int data_len);
-
 
 ACADOS_SYMBOL_EXPORT ocp_nlp_in *kine_ode_1_acados_get_nlp_in(kine_ode_1_solver_capsule * capsule);
 ACADOS_SYMBOL_EXPORT ocp_nlp_out *kine_ode_1_acados_get_nlp_out(kine_ode_1_solver_capsule * capsule);

@@ -7,6 +7,7 @@ INSTALL_DIR="$(pwd)/install"
 mkdir -p "$INSTALL_DIR/ugv_control/lib/ugv_control"
 ln -sf "$INSTALL_DIR/ugv_control/bin/behavior_train_node" "$INSTALL_DIR/ugv_control/lib/ugv_control/behavior_train_node"
 ln -sf "$INSTALL_DIR/ugv_control/bin/behavior_controller" "$INSTALL_DIR/ugv_control/lib/ugv_control/behavior_controller"
+ln -sf "$INSTALL_DIR/ugv_control/bin/behavior_eval_node" "$INSTALL_DIR/ugv_control/lib/ugv_control/behavior_eval_node"
 
 mkdir -p "$INSTALL_DIR/ugv_formation/lib/ugv_formation"
 ln -sf "$INSTALL_DIR/ugv_formation/bin/world_pose_relay" "$INSTALL_DIR/ugv_formation/lib/ugv_formation/world_pose_relay"
@@ -23,7 +24,7 @@ else
 fi
 
 if [ -n "$PYTHON" ]; then
-    for exe in behavior_train_node behavior_controller; do
+    for exe in behavior_train_node behavior_controller behavior_eval_node; do
         target="$INSTALL_DIR/ugv_control/bin/$exe"
         if [ -f "$target" ]; then
             sed -i "1s|^#!/usr/bin/python3|#!$PYTHON|" "$target"
